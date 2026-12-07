@@ -28,7 +28,6 @@ class UserSpaceRepositoryAdapter(
     override fun findBySpaceIdAndUserId(spaceId: Long, userId: UUID): UserSpace? =
         userSpaceEntityRepository.findBySpaceIdAndUserId(spaceId, userId).orElse(null)?.toDomain()
 
-    override fun saveAll(userSpaces: Collection<UserSpace>) {
-        userSpaceJdbcRepository.insertAllIgnoringExisting(userSpaces.map { it.toEntity() })
-    }
+    override fun saveAll(userSpaces: Collection<UserSpace>): List<UserSpace> =
+        userSpaceJdbcRepository.insertAllIgnoringExisting(userSpaces.map { it.toEntity() }).map { it.toDomain() }
 }

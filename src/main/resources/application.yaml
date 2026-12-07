@@ -10,6 +10,8 @@ app:
       max-per-run: 5000
     space-outbox:
       enabled: true
+    space-member-outbox:
+      enabled: true
 spring:
   datasource:
     url: ${DB_URL}
@@ -47,6 +49,9 @@ spring:
       producers:
         space-events:
           name: space.events
+          enabled: true
+        space-membership-events:
+          name: space.membership.events
           enabled: true
       consumers:
         file-events:

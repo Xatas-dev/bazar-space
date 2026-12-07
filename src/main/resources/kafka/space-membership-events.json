@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SpaceMembershipEvent",
+  "description": "Message value on topic space.membership.events. Message key is `<spaceId>:<userId>` (string). Dispatch on `type`. Ordered per membership (same spaceId and userId) only: events of different users of one space may interleave in any order, and a membership event may arrive after the space DELETE on space.events, so consumers should ignore membership events for spaces they already saw deleted and use `updatedAt` to drop stale events.",
+  "type": "object",
+  "required": ["type", "spaceId", "userId", "updatedAt"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["MEMBER_ADDED", "MEMBER_REMOVED"]
+    },
+    "spaceId": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "userId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "oneOf": [
+    {
+      "required": ["addedByUserId"],
+      "properties": {
+        "type": { "const": "MEMBER_ADDED" },
+        "addedByUserId": { "type": "string", "format": "uuid" }
+      }
+    },
+    {
+      "required": ["removedByUserId"],
+      "properties": {
+        "type": { "const": "MEMBER_REMOVED" },
+        "removedByUserId": { "type": "string", "format": "uuid" }
+      }
+    }
+  ]
+}

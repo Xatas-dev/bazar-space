@@ -1,10 +1,12 @@
-package org.bazar.space.api.controller
+package org.bazar.space.adapter.inbound.rest
 
 import org.assertj.core.api.Assertions.assertThat
 import org.bazar.space.BaseWebTest
 import org.bazar.space.adapter.inbound.rest.error.ApiErrorResponse
 import org.bazar.space.adapter.outbound.client.BazarPersonaFeignClient
 import org.bazar.space.adapter.outbound.joinrequest.persistence.SpaceJoinRequestEntityRepository
+import org.bazar.space.adapter.outbound.shared.outbox.OutboxEntityType
+import org.bazar.space.adapter.outbound.userspace.event.SpaceMemberEventDto
 import org.bazar.space.adapter.outbound.userspace.persistence.UserSpaceEntityRepository
 import org.bazar.space.application.joinrequest.port.out.SpaceJoinRequestRepositoryPort
 import org.bazar.space.application.shared.port.out.CurrentUserProvider
@@ -25,13 +27,11 @@ import org.bazar.space.model.SpaceJoinRequestResponse
 import org.bazar.space.utils.SpaceCreator
 import org.bazar.space.utils.SpaceJoinRequestCreator
 import org.bazar.space.utils.UserSpaceCreator
+import org.bazar.space.utils.repository.OutboxTestHelper
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doThrow
-import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -48,7 +48,6 @@ import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 
 class SpaceJoinRequestControllerTest : BaseWebTest() {
 
@@ -81,6 +80,10 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
 
     @MockitoBean
     lateinit var bazarPersonaFeignClient: BazarPersonaFeignClient
+
+    @Autowired
+    lateinit var outboxTestHelper: OutboxTestHelper
+
 
     @Test
     @DisplayName("POST /v1/spaces/by-code/{code}/join-requests should create join request for current user")
@@ -187,7 +190,7 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
         val first = spaceJoinRequestCreator.create(space.id!!)
         val second = spaceJoinRequestCreator.create(space.id)
         val notSelected = spaceJoinRequestCreator.create(space.id)
-
+        whenever(currentUserProvider.id).thenReturn(authenticatedUserId)
 
         val response = approve(space.id, ApproveJoinRequestsRequest(requestIds = listOf(first.id!!, second.id!!)))
             .andExpect { status { isOk() } }
@@ -208,6 +211,7 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
         val otherSpace = spaceCreator.create()
         val own = spaceJoinRequestCreator.create(space.id!!)
         val foreign = spaceJoinRequestCreator.create(otherSpace.id!!)
+        whenever(currentUserProvider.id).thenReturn(authenticatedUserId)
 
         val response = approve(space.id, ApproveJoinRequestsRequest(requestIds = listOf(own.id!!, foreign.id!!)))
             .andExpect { status { isOk() } }
@@ -217,6 +221,87 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
         assertThat(userSpaceEntityRepository.findAllBySpaceId(space.id).map { it.userId }).containsExactly(own.userId)
         assertThat(userSpaceEntityRepository.findAllBySpaceId(otherSpace.id)).isEmpty()
         assertThat(spaceJoinRequestEntityRepository.findAll().map { it.id }).containsExactly(foreign.id)
+        assertThat(outboxTestHelper.findMemberEvents().map { it.userId }).containsExactly(own.userId)
+    }
+
+    @Test
+    @DisplayName("POST /v1/spaces/{spaceId}/join-requests/approve should write MEMBER_ADDED outbox event for each approved user")
+    fun approveJoinRequests_selected_shouldPublishMemberAddedEvents() {
+        val space = spaceCreator.create()
+        val first = spaceJoinRequestCreator.create(space.id!!)
+        val second = spaceJoinRequestCreator.create(space.id)
+        whenever(currentUserProvider.id).thenReturn(authenticatedUserId)
+
+        approve(space.id, ApproveJoinRequestsRequest(requestIds = listOf(first.id!!, second.id!!)))
+            .andExpect { status { isOk() } }
+
+        val members = userSpaceEntityRepository.findAllBySpaceId(space.id)
+        val outboxes = outboxTestHelper.findAll()
+        assertThat(outboxes)
+            .hasSize(2)
+            .allSatisfy { assertThat(it.entity).isEqualTo(OutboxEntityType.SPACE_MEMBER) }
+            .extracting<String> { it.entityId }
+            .containsExactlyInAnyOrderElementsOf(members.map { "${space.id}:${it.userId}" })
+        assertThat(outboxTestHelper.findMemberEvents())
+            .containsExactlyInAnyOrderElementsOf(
+                members.map {
+                    SpaceMemberEventDto.Added(
+                        spaceId = space.id,
+                        userId = it.userId,
+                        updatedAt = it.updatedAt,
+                        addedByUserId = authenticatedUserId
+                    )
+                }
+            )
+    }
+
+    @Test
+    @DisplayName("POST /v1/spaces/{spaceId}/join-requests/approve should not publish event for user who is already a member")
+    fun approveJoinRequests_alreadyMember_shouldPublishEventOnlyForNewMembers() {
+        val space = spaceCreator.create()
+        val existingMember = userSpaceCreator.create(space.id!!, creator = true)
+        val existingMemberRequest = spaceJoinRequestCreator.create(space.id, existingMember.userId)
+        val newUserRequest = spaceJoinRequestCreator.create(space.id)
+        whenever(currentUserProvider.id).thenReturn(authenticatedUserId)
+
+        approve(space.id, ApproveJoinRequestsRequest(requestIds = listOf(existingMemberRequest.id!!, newUserRequest.id!!)))
+            .andExpect { status { isOk() } }
+
+        val members = userSpaceEntityRepository.findAllBySpaceId(space.id)
+        assertThat(members.map { it.userId }).containsExactlyInAnyOrder(existingMember.userId, newUserRequest.userId)
+        assertThat(members.single { it.userId == existingMember.userId }.creator).isTrue()
+        assertThat(spaceJoinRequestEntityRepository.findAll()).isEmpty()
+        assertThat(outboxTestHelper.findMemberEvents())
+            .singleElement()
+            .isEqualTo(
+                SpaceMemberEventDto.Added(
+                    spaceId = space.id,
+                    userId = newUserRequest.userId,
+                    updatedAt = members.single { it.userId == newUserRequest.userId }.updatedAt,
+                    addedByUserId = authenticatedUserId
+                )
+            )
+    }
+
+    @Test
+    @DisplayName("POST /v1/spaces/{spaceId}/join-requests/approve with all=true should publish event for every request across batches")
+    fun approveJoinRequests_all_shouldPublishEventForEveryApprovedUser() {
+        val space = spaceCreator.create()
+        val requests = spaceJoinRequestCreator.createMany(space.id!!, appProperties.database.batchSize + 1)
+        whenever(currentUserProvider.id).thenReturn(authenticatedUserId)
+
+        val response = approve(space.id, ApproveJoinRequestsRequest(all = true))
+            .andExpect { status { isOk() } }
+            .body<ApproveJoinRequestsResponse>()
+
+        assertThat(response.approvedCount).isEqualTo(requests.size)
+        assertThat(outboxTestHelper.findMemberEvents())
+            .allSatisfy {
+                assertThat(it).isInstanceOf(SpaceMemberEventDto.Added::class.java)
+                assertThat(it.spaceId).isEqualTo(space.id)
+            }
+            .extracting<UUID> { it.userId }
+            .containsExactlyInAnyOrderElementsOf(requests.map { it.userId })
     }
 
     @Test
@@ -233,6 +318,7 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
         assertThat(error.code).isEqualTo("FORBIDDEN")
         assertThat(userSpaceEntityRepository.findAllBySpaceId(space.id)).isEmpty()
         assertThat(spaceJoinRequestEntityRepository.findAll()).hasSize(1)
+        assertThat(outboxTestHelper.findAll()).isEmpty()
     }
 
     @Test

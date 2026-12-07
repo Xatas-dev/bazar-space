@@ -6,12 +6,15 @@ import org.bazar.space.application.joinrequest.port.out.SpaceJoinRequestReposito
 import org.bazar.space.application.shared.buildAuthorizationCheck
 import org.bazar.space.application.shared.port.out.AppConfigProvider
 import org.bazar.space.application.shared.port.out.Authorizer
+import org.bazar.space.application.shared.port.out.CurrentUserProvider
+import org.bazar.space.application.shared.port.out.EventPublisher
 import org.bazar.space.application.shared.port.out.TransactionRunner
 import org.bazar.space.application.space.port.out.SpaceRepositoryPort
 import org.bazar.space.application.userspace.port.out.UserSpaceRepositoryPort
 import org.bazar.space.domain.auth.Permission
 import org.bazar.space.domain.exception.SpaceNotFoundException
 import org.bazar.space.domain.joinrequest.SpaceJoinRequest
+import org.bazar.space.domain.userspace.SpaceMemberDomainEvent
 import org.bazar.space.domain.userspace.UserSpace
 import org.springframework.stereotype.Service
 
@@ -22,7 +25,9 @@ class ApproveJoinRequestsUseCaseImpl(
     private val appConfigProvider: AppConfigProvider,
     private val userSpaceRepositoryPort: UserSpaceRepositoryPort,
     private val spaceJoinRequestRepositoryPort: SpaceJoinRequestRepositoryPort,
-    private val spaceRepositoryPort: SpaceRepositoryPort
+    private val spaceRepositoryPort: SpaceRepositoryPort,
+    private val eventPublisher: EventPublisher,
+    private val currentUserProvider: CurrentUserProvider
 ) : ApproveJoinRequestsUseCase {
 
     override fun execute(command: ApproveJoinRequestsCommand): Int {
@@ -54,7 +59,8 @@ class ApproveJoinRequestsUseCaseImpl(
 
     private fun approveBatch(spaceId: Long, requests: List<SpaceJoinRequest>): Int {
         if (requests.isEmpty()) return 0
-        userSpaceRepositoryPort.saveAll(requests.map { UserSpace.createMember(spaceId, it.userId) })
+        val savedMembers = userSpaceRepositoryPort.saveAll(requests.map { UserSpace.createMember(spaceId, it.userId) })
+        eventPublisher.publishMemberEvents(savedMembers.map { SpaceMemberDomainEvent.Added(spaceId, it.userId, it.updatedAt, currentUserProvider.id) })
         return spaceJoinRequestRepositoryPort.deleteBySpaceIdAndIds(spaceId, requests.map { requireNotNull(it.id) })
     }
 }

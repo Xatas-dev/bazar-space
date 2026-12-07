@@ -1,6 +1,7 @@
 package org.bazar.space.adapter.outbound.shared.job
 
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
+import org.bazar.space.adapter.outbound.shared.outbox.OutboxEntityType
 import org.bazar.space.adapter.outbound.shared.outbox.OutboxRepositoryAdapter
 import org.bazar.space.adapter.outbound.shared.outbox.OutboxStatus
 import org.bazar.space.adapter.outbound.space.kafka.KafkaSenderAdapter
@@ -14,10 +15,10 @@ abstract class AbstractOutboxJob(
     private val kafkaProperties: KafkaProperties
 ) {
 
-    abstract val entityType: String
+    abstract val entityType: OutboxEntityType
     abstract val producerConfig: ProducerProperties
 
-    private val log by lazy { logger("${entityType.lowercase()}-outbox-job") }
+    private val log by lazy { logger("${entityType.name.lowercase()}-outbox-job") }
 
 
     fun process() {
@@ -26,8 +27,8 @@ abstract class AbstractOutboxJob(
             return
         }
 
-        val resultingOutboxes = outboxRepositoryAdapter.findAndLockNextBatchByEntity(entityType).map {
-            it to kafkaSenderAdapter.send(producerConfig.name, it.entityId.toString(), it.payload)
+        val resultingOutboxes = outboxRepositoryAdapter.findAndLockNextBatchByEntity(entityType).sortedBy { it.id }.map {
+            it to kafkaSenderAdapter.send(producerConfig.name, it.entityId, it.payload)
         }.map { (outbox, future) ->
             runCatching { future.join() }
                 .onSuccess { outbox.status = OutboxStatus.DONE }

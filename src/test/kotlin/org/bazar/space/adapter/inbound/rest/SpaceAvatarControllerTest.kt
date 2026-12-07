@@ -1,4 +1,4 @@
-package org.bazar.space.api.controller
+package org.bazar.space.adapter.inbound.rest
 
 import org.assertj.core.api.Assertions.assertThat
 import org.bazar.space.BaseWebTest

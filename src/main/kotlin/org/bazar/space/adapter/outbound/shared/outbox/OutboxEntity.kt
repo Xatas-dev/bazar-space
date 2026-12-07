@@ -6,8 +6,8 @@ import java.time.Instant
 
 @Table(name = "outbox")
 data class OutboxEntity(
-    val entity: String,
-    val entityId: Long,
+    val entity: OutboxEntityType,
+    val entityId: String,
     val payload: String,
     var status: OutboxStatus,
     val createdAt: Instant = Instant.now(),

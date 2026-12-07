@@ -6,7 +6,7 @@ interface OutboxRepositoryAdapter {
 
     fun insertAll(entities: List<OutboxEntity>)
 
-    fun findAndLockNextBatchByEntity(entity: String): List<OutboxEntity>
+    fun findAndLockNextBatchByEntity(entity: OutboxEntityType): List<OutboxEntity>
 
     fun updateAllSetStatus(entities: List<OutboxEntity>)
 

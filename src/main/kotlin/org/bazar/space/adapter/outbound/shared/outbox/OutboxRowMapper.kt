@@ -11,8 +11,8 @@ class OutboxRowMapper :
     override fun mapRow(rs: ResultSet, rowNum: Int): OutboxEntity =
         OutboxEntity(
             id = rs.getLong("id"),
-            entity = rs.getString("entity"),
-            entityId = rs.getLong("entity_id"),
+            entity = OutboxEntityType.valueOf(rs.getString("entity")),
+            entityId = rs.getString("entity_id"),
             payload = rs.getString("payload"),
             status = OutboxStatus.valueOf(rs.getString("status")),
             createdAt = rs.getTimestamp("created_at").toInstant(),

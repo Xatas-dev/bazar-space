@@ -1,5 +1,6 @@
 package org.bazar.space.domain.space
 
+import org.bazar.space.domain.shared.DateTimeHelper
 import org.bazar.space.domain.shared.RandomGenerator
 import java.time.Instant
 
@@ -7,8 +8,8 @@ data class Space(
     val id: Long? = null,
     val name: String,
     val joinCode: String,
-    val createdAt: Instant = Instant.now(),
-    val updatedAt: Instant = Instant.now()
+    val createdAt: Instant = DateTimeHelper.now(),
+    val updatedAt: Instant = DateTimeHelper.now()
 ) {
 
     fun rename(newName: String): Space = copy(name = validatedName(newName))

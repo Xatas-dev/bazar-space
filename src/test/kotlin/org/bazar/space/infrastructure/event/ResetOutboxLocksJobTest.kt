@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.bazar.space.BaseIntegrationTest
 import org.bazar.space.adapter.outbound.shared.job.ResetOutboxLocksJob
 import org.bazar.space.adapter.outbound.shared.outbox.OutboxEntity
+import org.bazar.space.adapter.outbound.shared.outbox.OutboxEntityType
 import org.bazar.space.adapter.outbound.shared.outbox.OutboxStatus
 import org.bazar.space.adapter.outbound.shared.outbox.OutboxRepositoryAdapter
 import org.bazar.space.utils.repository.JdbcTestHelper
@@ -30,8 +31,8 @@ class ResetOutboxLocksJobTest : BaseIntegrationTest() {
         val outboxStuckTimestamp = Instant.now().minusSeconds(120)
         outboxRepositoryAdapter.insertAll(listOf(
             OutboxEntity(
-                entity = "SPACE",
-                entityId = 1L,
+                entity = OutboxEntityType.SPACE,
+                entityId = "1",
                 payload = "{}",
                 status = OutboxStatus.IN_PROGRESS,
                 updatedAt = outboxStuckTimestamp,
@@ -57,8 +58,8 @@ class ResetOutboxLocksJobTest : BaseIntegrationTest() {
         //given
         outboxRepositoryAdapter.insertAll(listOf(
             OutboxEntity(
-                entity = "SPACE",
-                entityId = 1L,
+                entity = OutboxEntityType.SPACE,
+                entityId = "1",
                 payload = "{}",
                 status = OutboxStatus.IN_PROGRESS
             )

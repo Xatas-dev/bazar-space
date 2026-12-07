@@ -1,5 +1,6 @@
 package org.bazar.space.application.space.port.`in`.impl
 
+import org.bazar.space.domain.shared.DateTimeHelper
 import org.bazar.space.application.space.command.DeleteSpaceCommand
 import org.bazar.space.application.port.`in`.DeleteSpaceUseCase
 import org.bazar.space.domain.auth.Permission
@@ -30,7 +31,7 @@ class DeleteSpaceUseCaseImpl(
         userSpaceRepositoryPort.deleteAllBySpaceId(command.spaceId)
         spaceAvatarRepositoryPort.deleteAllBySpaceId(command.spaceId)
         spaceRepositoryPort.deleteById(command.spaceId)
-        eventPublisher.publish(SpaceDomainEvent.Deleted(command.spaceId))
+        eventPublisher.publish(SpaceDomainEvent.Deleted(command.spaceId, DateTimeHelper.now()))
         authzManager.deleteSpaceInAuthz(command.spaceId)
     }
 }

@@ -1,26 +1,21 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SpaceEvent",
+  "description": "Message value on topic space.events. Message key is the spaceId. Dispatch on `type`. Ordered per spaceId within this topic only; membership events are on space.membership.events with no ordering relative to this topic.",
   "type": "object",
-  "required": [
-    "payload"
-  ],
+  "required": ["type", "spaceId", "updatedAt"],
   "properties": {
-    "payload": {
-      "type": "object",
-      "description": "Event-specific data",
-      "properties": {
-        "eventType": {
-          "type": "string",
-          "enum": [
-            "DELETE"
-          ],
-          "description": "Type of domain event"
-        },
-        "spaceId": {
-          "type": "integer"
-        }
-      }
+    "type": {
+      "type": "string",
+      "enum": ["DELETE"]
+    },
+    "spaceId": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
     }
   }
 }
