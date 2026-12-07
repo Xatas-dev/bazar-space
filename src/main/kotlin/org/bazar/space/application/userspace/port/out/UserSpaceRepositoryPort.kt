@@ -14,5 +14,5 @@ interface UserSpaceRepositoryPort {
 
     fun findBySpaceIdAndUserId(spaceId: Long, userId: UUID): UserSpace?
 
-    fun saveAll(userSpaces: Collection<UserSpace>)
+    fun saveAll(userSpaces: Collection<UserSpace>): List<UserSpace>
 }

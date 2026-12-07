@@ -23,7 +23,7 @@ class OutboxRepositoryAdapterImpl(
     }
 
     @Transactional
-    override fun findAndLockNextBatchByEntity(entity: String) =
+    override fun findAndLockNextBatchByEntity(entity: OutboxEntityType) =
         outboxRepository.findAndLockNextBatchWhereEntity(entity, batchSize)
 
     @Transactional

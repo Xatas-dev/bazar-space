@@ -51,7 +51,7 @@ REST interfaces and DTOs (`org.bazar.space.api.*ControllerApi`, `org.bazar.space
 
 ### Events: transactional outbox → Kafka
 
-- Outbound: use cases call `EventPublisher.publish(SpaceDomainEvent)` inside a `@Transactional` method (enforced at runtime). `OutboxEventPublisher` writes an `outbox` row. `SpaceOutboxProcessingJob` (every 2s, extends `AbstractOutboxJob`) locks a batch, sends it to topic `space.events`, and marks rows DONE/ERROR. `ResetOutboxLocksJob` releases stale locks. Jobs are toggled with `app.jobs.*.enabled`. Payload schema: `src/main/resources/kafka/space-events.json`.
+- Outbound: use cases call `EventPublisher.publish(...)` (`SpaceDomainEvent` or `SpaceMemberDomainEvent`) inside a `@Transactional` method (enforced at runtime). `OutboxEventPublisher` writes an `outbox` row whose `entity` (`OutboxEntityType`) selects the stream. One job per entity (every 2s, extends `AbstractOutboxJob`) locks a batch in `id` order, sends it, and marks rows DONE/ERROR: `SpaceOutboxProcessingJob` (`SPACE` → topic `space.events`, keyed by spaceId) and `SpaceMemberOutboxProcessingJob` (`SPACE_MEMBER` → topic `space.membership.events`, keyed by `spaceId:userId`). `outbox.entity_id` holds the Kafka key as a string. Order is guaranteed per key within one topic only, not across keys or topics. `ResetOutboxLocksJob` releases stale locks. Jobs are toggled with `app.jobs.*.enabled`. Payload schemas: `src/main/resources/kafka/space-events.json`, `space-membership-events.json`.
 - Inbound: `BazarFilesEventConsumer` listens on `bazar.files.events`, ignores events whose `domain` ≠ `file-domain` (`bazar-space`), and completes avatar uploads (avatar flow: initiate upload via bazar-files → files service emits event → avatar marked active).
 
 ### Database migrations

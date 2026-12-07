@@ -18,15 +18,6 @@ class AuthzManagerAdapter(
 ) : AuthzManager {
     private val logger = KotlinLogging.logger { }
 
-    override fun createUserInAuthz(userId: UUID, spaceId: Long, creator: Boolean) {
-        try {
-            bazarAuthzAdminClient.createUser(buildCreateUserRequest(userId, spaceId, creator, currentUser.accessToken))
-        } catch (ex: SdkAuthorizationException) {
-            logger.error(ex) { "Error during adding new space owner to authz, spaceId = $spaceId" }
-            throw ForbiddenException()
-        }
-    }
-
     override fun deleteUserInAuthz(userId: UUID, spaceId: Long, isCreator: Boolean) {
         try {
             bazarAuthzAdminClient.deleteUser(buildDeleteUserRequest(userId, spaceId, isCreator, currentUser.accessToken))

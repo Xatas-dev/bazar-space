@@ -7,28 +7,26 @@ import java.sql.Timestamp
 
 @Repository
 class UserSpaceJdbcRepository(
-    private val jdbcOperations: NamedParameterJdbcOperations
+    private val jdbcOperations: NamedParameterJdbcOperations,
+    private val userSpaceRowMapper: UserSpaceRowMapper
 ) {
 
     companion object {
         private val INSERT_ALL_IGNORING_EXISTING = """
             insert into user_space (space_id, user_id, creator, created_at, updated_at)
-            values (:space_id, :user_id, :creator, :created_at, :updated_at)
+            values :rows
             on conflict (space_id, user_id) do nothing
+            returning id, space_id, user_id, creator, created_at, updated_at
         """.trimIndent()
     }
 
-    fun insertAllIgnoringExisting(entities: Collection<UserSpaceEntity>) {
-        if (entities.isEmpty()) return
-        val batchParams = entities.map { userSpace ->
-            MapSqlParameterSource()
-                .addValue("space_id", userSpace.spaceId)
-                .addValue("user_id", userSpace.userId)
-                .addValue("creator", userSpace.creator)
-                .addValue("created_at", Timestamp.from(userSpace.createdAt))
-                .addValue("updated_at", Timestamp.from(userSpace.updatedAt))
-        }.toTypedArray()
+    fun insertAllIgnoringExisting(entities: Collection<UserSpaceEntity>): List<UserSpaceEntity> {
+        if (entities.isEmpty()) return emptyList()
+        val rows = entities.map {
+            arrayOf<Any>(it.spaceId, it.userId, it.creator, Timestamp.from(it.createdAt), Timestamp.from(it.updatedAt))
+        }
+        val params = MapSqlParameterSource("rows", rows)
 
-        jdbcOperations.batchUpdate(INSERT_ALL_IGNORING_EXISTING, batchParams)
+        return jdbcOperations.query(INSERT_ALL_IGNORING_EXISTING, params, userSpaceRowMapper)
     }
 }

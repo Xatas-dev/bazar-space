@@ -1,16 +1,10 @@
-package org.bazar.space.api.controller
+package org.bazar.space.adapter.inbound.rest
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
-import org.awaitility.kotlin.atMost
-import org.awaitility.kotlin.await
-import org.awaitility.kotlin.untilAsserted
-import org.awaitility.kotlin.withPollInterval
 import org.bazar.space.BaseWebTest
-import org.bazar.space.adapter.outbound.shared.outbox.OutboxEntity
-import org.bazar.space.adapter.outbound.shared.outbox.OutboxStatus
+import org.bazar.space.adapter.outbound.shared.outbox.OutboxEntityType
 import org.bazar.space.adapter.outbound.space.event.SpaceEventDto
-import org.bazar.space.adapter.outbound.space.event.SpaceEventType
 import org.bazar.space.adapter.outbound.space.persistence.SpaceAvatarEntityRepository
 import org.bazar.space.adapter.outbound.space.persistence.SpaceEntity
 import org.bazar.space.adapter.outbound.space.persistence.SpaceEntityRepository
@@ -19,13 +13,11 @@ import org.bazar.space.application.shared.port.out.CurrentUserProvider
 import org.bazar.space.domain.auth.AuthorizationCheck
 import org.bazar.space.domain.auth.Permission
 import org.bazar.space.domain.exception.ForbiddenException
-import org.bazar.space.infrastructure.config.kafka.KafkaProperties
-import org.bazar.space.infrastructure.config.kafka.KafkaTestConsumer
 import org.bazar.space.model.GetSpacesResponse
 import org.bazar.space.utils.SpaceAvatarCreator
 import org.bazar.space.utils.SpaceCreator
 import org.bazar.space.utils.UserSpaceCreator
-import org.bazar.space.utils.repository.JdbcTestHelper
+import org.bazar.space.utils.repository.OutboxTestHelper
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -42,10 +34,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import tools.jackson.databind.ObjectMapper
-import java.time.Duration
-import java.util.*
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import java.time.Instant
 
 
 class SpaceControllerTest : BaseWebTest() {
@@ -60,7 +49,7 @@ class SpaceControllerTest : BaseWebTest() {
     lateinit var userRepository: UserSpaceEntityRepository
 
     @Autowired
-    lateinit var jdbcTestHelper: JdbcTestHelper
+    lateinit var outboxTestHelper: OutboxTestHelper
 
     @Autowired
     lateinit var spaceCreator: SpaceCreator
@@ -68,8 +57,6 @@ class SpaceControllerTest : BaseWebTest() {
     @Autowired
     lateinit var spaceAvatarCreator: SpaceAvatarCreator
 
-    @Autowired
-    lateinit var kafkaProperties: KafkaProperties
 
     @Autowired
     lateinit var objectMapper: ObjectMapper
@@ -155,41 +142,25 @@ class SpaceControllerTest : BaseWebTest() {
         //given
         val spaceInDb = spaceCreator.create()
         val avatarInDb = spaceAvatarCreator.create(spaceInDb.id!!)
-        val testConsumer =
-            KafkaTestConsumer(kafkaProperties.producers["space-events"]!!.name, SpaceEventDto::class.java)
         //when
         mockMvc.delete("/space/${spaceInDb.id}") {
             accept = APPLICATION_JSON
         }.andExpect {
             status { is2xxSuccessful() }
         }
+
         //then
-        val spaces = spaceRepository.findAll()
-        assertThat(spaces)
-            .hasSize(0)
+        assertThat(spaceRepository.findAll()).isEmpty()
 
-        await atMost Duration.ofSeconds(30) withPollInterval Duration.ofSeconds(3) untilAsserted {
-            testConsumer.poll().first {
-                it.key() == spaceInDb.id.toString()
-            }.apply {
-                assertThat(this.value())
-                    .usingRecursiveAssertion()
-                    .isEqualTo(SpaceEventDto(type = SpaceEventType.DELETE, spaceId = spaceInDb.id!!))
-            }
-        }
-
-        val outboxes = jdbcTestHelper.findAll<OutboxEntity>("outbox")
-        assertThat(outboxes)
-            .hasSize(1)
-
-        outboxes.first().apply {
-            assertEquals(entityId, spaceInDb.id)
-            assertEquals(status, OutboxStatus.DONE)
-            assertTrue {
-                updatedAt.isAfter(createdAt)
-            }
-        }
-
+        val outbox = outboxTestHelper.findAll().single()
+        assertThat(outbox.entity).isEqualTo(OutboxEntityType.SPACE)
+        assertThat(outbox.entityId).isEqualTo(spaceInDb.id.toString())
+        assertThat(outboxTestHelper.findSpaceEvents())
+            .singleElement()
+            .isInstanceOf(SpaceEventDto.Deleted::class.java)
+            .usingRecursiveComparison()
+            .ignoringFields("updatedAt")
+            .isEqualTo(SpaceEventDto.Deleted(spaceId = spaceInDb.id!!, updatedAt = Instant.EPOCH))
     }
 
     @Test

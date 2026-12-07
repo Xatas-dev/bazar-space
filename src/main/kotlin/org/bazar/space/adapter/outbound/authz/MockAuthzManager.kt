@@ -16,10 +16,6 @@ class MockAuthzManager : AuthzManager {
         logger.info { "Using mock authz manager" }
     }
 
-    override fun createUserInAuthz(userId: UUID, spaceId: Long, creator: Boolean) {
-        logger.info { "Creating user in authz: userId=$userId, spaceId=$spaceId, creator=$creator" }
-    }
-
     override fun deleteUserInAuthz(userId: UUID, spaceId: Long, isCreator: Boolean) {
         logger.info { "Deleting user in authz: userId=$userId, spaceId=$spaceId" }
     }

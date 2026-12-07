@@ -1,5 +1,6 @@
 package org.bazar.space.domain.space
 
+import org.bazar.space.domain.shared.DateTimeHelper
 import java.time.Instant
 import java.util.UUID
 
@@ -9,8 +10,8 @@ data class SpaceAvatar(
     val status: SpaceAvatarStatus,
     val isActive: Boolean,
     val errorReason: String? = null,
-    val createdAt: Instant = Instant.now(),
-    val updatedAt: Instant = Instant.now(),
+    val createdAt: Instant = DateTimeHelper.now(),
+    val updatedAt: Instant = DateTimeHelper.now(),
     val url: String? = null,
     val id: Long? = null
 ) {
@@ -19,18 +20,18 @@ data class SpaceAvatar(
         status = SpaceAvatarStatus.SUCCESS,
         isActive = true,
         url = url,
-        updatedAt = Instant.now()
+        updatedAt = DateTimeHelper.now()
     )
 
     fun uploadFailed(errorReason: String): SpaceAvatar = copy(
         status = SpaceAvatarStatus.ERROR,
         errorReason = errorReason,
-        updatedAt = Instant.now()
+        updatedAt = DateTimeHelper.now()
     )
 
     fun setActive(isActive: Boolean): SpaceAvatar = copy(
         isActive = isActive,
-        updatedAt = Instant.now()
+        updatedAt = DateTimeHelper.now()
     )
 
     companion object {

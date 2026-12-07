@@ -1,5 +1,6 @@
 package org.bazar.space.domain.userspace
 
+import org.bazar.space.domain.shared.DateTimeHelper
 import java.time.Instant
 import java.util.UUID
 
@@ -8,8 +9,8 @@ data class UserSpace(
     val spaceId: Long,
     val userId: UUID,
     val creator: Boolean,
-    val createdAt: Instant = Instant.now(),
-    val updatedAt: Instant = Instant.now()
+    val createdAt: Instant = DateTimeHelper.now(),
+    val updatedAt: Instant = DateTimeHelper.now()
 ) {
 
     companion object {

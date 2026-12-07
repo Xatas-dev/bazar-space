@@ -20,6 +20,7 @@ class OutboxRepository(
                 select id from outbox
                 where status = 'NEW'
                 and entity = :entity
+                order by id
                 limit :limit for update skip locked
             ) update outbox o
             set
@@ -70,7 +71,7 @@ class OutboxRepository(
     fun insertAll(entities: Collection<OutboxEntity>) {
         val batchParams = entities.map { outbox ->
             MapSqlParameterSource()
-                .addValue("entity", outbox.entity)
+                .addValue("entity", outbox.entity.name)
                 .addValue("entity_id", outbox.entityId)
                 .addValue("payload", outbox.payload)
                 .addValue("status", outbox.status.name)
@@ -81,9 +82,9 @@ class OutboxRepository(
         jdbcOperations.batchUpdate(INSERT_ALL, batchParams)
     }
 
-    fun findAndLockNextBatchWhereEntity(entity: String, limit: Int): List<OutboxEntity> {
+    fun findAndLockNextBatchWhereEntity(entity: OutboxEntityType, limit: Int): List<OutboxEntity> {
         val params = MapSqlParameterSource()
-            .addValue("entity", entity)
+            .addValue("entity", entity.name)
             .addValue("limit", limit)
 
         return jdbcOperations.query(FIND_AND_LOCK_NEXT_BATCH_WHERE_ENTITY, params, outboxRowMapper)

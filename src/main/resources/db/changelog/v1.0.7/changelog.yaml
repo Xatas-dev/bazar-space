@@ -1,0 +1,4 @@
+databaseChangeLog:
+  - include:
+      file: 20261207-00-0-change-outbox-entity-id-to-varchar.sql
+      relativeToChangelogFile: true
