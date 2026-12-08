@@ -21,4 +21,12 @@ class OutboxTestHelper(
 
     fun findMemberEvents(): List<SpaceMemberEventDto> =
         findAllByEntity(OutboxEntityType.SPACE_MEMBER).map { objectMapper.readValue(it.payload, SpaceMemberEventDto::class.java) }
+
+    /** `SPACE` outbox rows as (Kafka key, event), in insertion order. */
+    fun findSpaceOutboxEvents(): List<Pair<String, SpaceEventDto>> =
+        findAllByEntity(OutboxEntityType.SPACE).map { it.entityId to objectMapper.readValue(it.payload, SpaceEventDto::class.java) }
+
+    /** `SPACE_MEMBER` outbox rows as (Kafka key, event), in insertion order. */
+    fun findMemberOutboxEvents(): List<Pair<String, SpaceMemberEventDto>> =
+        findAllByEntity(OutboxEntityType.SPACE_MEMBER).map { it.entityId to objectMapper.readValue(it.payload, SpaceMemberEventDto::class.java) }
 }

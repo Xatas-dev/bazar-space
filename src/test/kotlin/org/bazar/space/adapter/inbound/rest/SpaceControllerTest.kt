@@ -90,6 +90,21 @@ class SpaceControllerTest : BaseWebTest() {
             .hasSize(1)
         val user = users.first()
         assertThat(user.creator).isTrue
+
+        val outbox = outboxTestHelper.findAll().single()
+        assertThat(outbox.entity).isEqualTo(OutboxEntityType.SPACE)
+        assertThat(outbox.entityId).isEqualTo(space.id.toString())
+        assertThat(objectMapper.readTree(outbox.payload).has("avatarUrl")).isTrue()
+        assertThat(outboxTestHelper.findSpaceEvents()).containsExactly(
+            SpaceEventDto.Created(
+                spaceId = space.id!!,
+                updatedAt = space.updatedAt,
+                createdByUserId = authenticatedUserId,
+                name = spaceName,
+                avatarUrl = null
+            )
+        )
+        assertThat(space.createdAt).isEqualTo(space.updatedAt)
     }
 
     @Test
@@ -113,6 +128,60 @@ class SpaceControllerTest : BaseWebTest() {
             .extracting(SpaceEntity::name)
             .containsExactlyInAnyOrder(tuple(newName))
 
+        val updated = spaces.single()
+        assertThat(updated.updatedAt).isAfter(spaceInDb.updatedAt)
+        assertThat(outboxTestHelper.findAll()).hasSize(1)
+        assertThat(outboxTestHelper.findSpaceOutboxEvents()).containsExactly(
+            spaceInDb.id.toString() to SpaceEventDto.Updated(
+                spaceId = spaceInDb.id!!,
+                updatedAt = updated.updatedAt,
+                name = newName,
+                avatarUrl = null
+            )
+        )
+    }
+
+    @Test
+    @DisplayName("Patch space name should publish UPDATE with the active avatar url")
+    fun patchSpaceName_withActiveAvatar_shouldPublishUpdateWithAvatarUrl() {
+        val spaceInDb = spaceCreator.create()
+        spaceAvatarCreator.create(spaceInDb.id!!, isActive = false, url = "https://s3.test/old")
+        val activeAvatar = spaceAvatarCreator.create(spaceInDb.id, isActive = true)
+        //when
+        mockMvc.patch("/space/${spaceInDb.id}") {
+            accept = APPLICATION_JSON
+            param("name", "renamed")
+        }.andExpect {
+            status { is2xxSuccessful() }
+        }
+        //then
+        val updated = spaceRepository.findById(spaceInDb.id).get()
+        assertThat(outboxTestHelper.findAll()).hasSize(1)
+        assertThat(outboxTestHelper.findSpaceOutboxEvents()).containsExactly(
+            spaceInDb.id.toString() to SpaceEventDto.Updated(
+                spaceId = spaceInDb.id,
+                updatedAt = updated.updatedAt,
+                name = "renamed",
+                avatarUrl = activeAvatar.url
+            )
+        )
+    }
+
+    @Test
+    @DisplayName("Patch space name should return 403 and publish nothing without permission")
+    fun patchSpaceName_withoutPermission_shouldNotPublish() {
+        val spaceInDb = spaceCreator.create()
+        doThrow(ForbiddenException()).whenever(authorizer).authorizeOrThrow(any())
+        //when
+        mockMvc.patch("/space/${spaceInDb.id}") {
+            accept = APPLICATION_JSON
+            param("name", "renamed")
+        }.andExpect {
+            status { isForbidden() }
+        }
+        //then
+        assertThat(spaceRepository.findById(spaceInDb.id!!).get().name).isEqualTo(spaceInDb.name)
+        assertThat(outboxTestHelper.findAll()).isEmpty()
     }
 
     @Test

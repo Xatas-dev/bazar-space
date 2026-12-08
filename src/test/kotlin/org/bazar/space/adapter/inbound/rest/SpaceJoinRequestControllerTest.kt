@@ -221,7 +221,13 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
         assertThat(userSpaceEntityRepository.findAllBySpaceId(space.id).map { it.userId }).containsExactly(own.userId)
         assertThat(userSpaceEntityRepository.findAllBySpaceId(otherSpace.id)).isEmpty()
         assertThat(spaceJoinRequestEntityRepository.findAll().map { it.id }).containsExactly(foreign.id)
-        assertThat(outboxTestHelper.findMemberEvents().map { it.userId }).containsExactly(own.userId)
+        assertThat(outboxTestHelper.findMemberOutboxEvents())
+            .singleElement()
+            .satisfies({ (key, event) ->
+                assertThat(key).isEqualTo("${space.id}:${own.userId}")
+                assertThat(event.userId).isEqualTo(own.userId)
+            })
+        assertThat(outboxTestHelper.findAll()).hasSize(1)
     }
 
     @Test
@@ -271,16 +277,15 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
         assertThat(members.map { it.userId }).containsExactlyInAnyOrder(existingMember.userId, newUserRequest.userId)
         assertThat(members.single { it.userId == existingMember.userId }.creator).isTrue()
         assertThat(spaceJoinRequestEntityRepository.findAll()).isEmpty()
-        assertThat(outboxTestHelper.findMemberEvents())
-            .singleElement()
-            .isEqualTo(
-                SpaceMemberEventDto.Added(
-                    spaceId = space.id,
-                    userId = newUserRequest.userId,
-                    updatedAt = members.single { it.userId == newUserRequest.userId }.updatedAt,
-                    addedByUserId = authenticatedUserId
-                )
+        assertThat(outboxTestHelper.findAll()).hasSize(1)
+        assertThat(outboxTestHelper.findMemberOutboxEvents()).containsExactly(
+            "${space.id}:${newUserRequest.userId}" to SpaceMemberEventDto.Added(
+                spaceId = space.id,
+                userId = newUserRequest.userId,
+                updatedAt = members.single { it.userId == newUserRequest.userId }.updatedAt,
+                addedByUserId = authenticatedUserId
             )
+        )
     }
 
     @Test
@@ -295,6 +300,10 @@ class SpaceJoinRequestControllerTest : BaseWebTest() {
             .body<ApproveJoinRequestsResponse>()
 
         assertThat(response.approvedCount).isEqualTo(requests.size)
+        assertThat(outboxTestHelper.findAll())
+            .allSatisfy { assertThat(it.entity).isEqualTo(OutboxEntityType.SPACE_MEMBER) }
+            .extracting<String> { it.entityId }
+            .containsExactlyInAnyOrderElementsOf(requests.map { "${space.id}:${it.userId}" })
         assertThat(outboxTestHelper.findMemberEvents())
             .allSatisfy {
                 assertThat(it).isInstanceOf(SpaceMemberEventDto.Added::class.java)

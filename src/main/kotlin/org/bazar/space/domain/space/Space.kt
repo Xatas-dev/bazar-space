@@ -12,13 +12,22 @@ data class Space(
     val updatedAt: Instant = DateTimeHelper.now()
 ) {
 
-    fun rename(newName: String): Space = copy(name = validatedName(newName))
+    fun rename(newName: String): Space = copy(name = validatedName(newName), updatedAt = DateTimeHelper.now())
+
+    fun markUpdated(): Space = copy(updatedAt = DateTimeHelper.now())
 
     companion object {
         private const val JOIN_CODE_BYTES = 16
 
-        fun create(name: String): Space =
-            Space(name = validatedName(name), joinCode = RandomGenerator.urlSafeToken(JOIN_CODE_BYTES))
+        fun create(name: String): Space {
+            val now = DateTimeHelper.now()
+            return Space(
+                name = validatedName(name),
+                joinCode = RandomGenerator.urlSafeToken(JOIN_CODE_BYTES),
+                createdAt = now,
+                updatedAt = now
+            )
+        }
 
         private fun validatedName(name: String): String {
             val trimmed = name.trim()

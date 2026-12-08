@@ -1,13 +1,13 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SpaceEvent",
-  "description": "Message value on topic space.events. Message key is the spaceId. Dispatch on `type`. Ordered per spaceId within this topic only; membership events are on space.membership.events with no ordering relative to this topic.",
+  "description": "Message value on topic space.events. Message key is the spaceId. Dispatch on `type`. Ordered per spaceId within this topic only; membership events are on space.membership.events with no ordering relative to this topic. `updatedAt` is the space's updatedAt after the change: the time of the last change to its public state (name or avatar), set by bazar-space.",
   "type": "object",
   "required": ["type", "spaceId", "updatedAt"],
   "properties": {
     "type": {
       "type": "string",
-      "enum": ["DELETE"]
+      "enum": ["CREATE", "UPDATE", "DELETE"]
     },
     "spaceId": {
       "type": "integer",
@@ -17,5 +17,31 @@
       "type": "string",
       "format": "date-time"
     }
-  }
+  },
+  "oneOf": [
+    {
+      "description": "Space created. avatarUrl is null: an avatar is uploaded later and announced with UPDATE.",
+      "required": ["createdByUserId", "name", "avatarUrl"],
+      "properties": {
+        "type": { "const": "CREATE" },
+        "createdByUserId": { "type": "string", "format": "uuid" },
+        "name": { "type": "string" },
+        "avatarUrl": { "type": ["string", "null"] }
+      }
+    },
+    {
+      "description": "Space renamed or got a new active avatar. Carries the full current name and avatarUrl.",
+      "required": ["name", "avatarUrl"],
+      "properties": {
+        "type": { "const": "UPDATE" },
+        "name": { "type": "string" },
+        "avatarUrl": { "type": ["string", "null"] }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "DELETE" }
+      }
+    }
+  ]
 }
