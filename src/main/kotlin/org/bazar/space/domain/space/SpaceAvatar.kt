@@ -16,21 +16,24 @@ data class SpaceAvatar(
     val id: Long? = null
 ) {
 
-    fun uploadSuccess(url: String): SpaceAvatar = copy(
+    /** Upload succeeded: the avatar becomes the space's active one. */
+    fun activate(url: String): SpaceAvatar = copy(
         status = SpaceAvatarStatus.SUCCESS,
         isActive = true,
         url = url,
         updatedAt = DateTimeHelper.now()
     )
 
-    fun uploadFailed(errorReason: String): SpaceAvatar = copy(
+    /** Upload failed: the avatar stays inactive and keeps the reason. */
+    fun reject(errorReason: String): SpaceAvatar = copy(
         status = SpaceAvatarStatus.ERROR,
         errorReason = errorReason,
         updatedAt = DateTimeHelper.now()
     )
 
-    fun setActive(isActive: Boolean): SpaceAvatar = copy(
-        isActive = isActive,
+    /** Replaced by a newer active avatar. */
+    fun deactivate(): SpaceAvatar = copy(
+        isActive = false,
         updatedAt = DateTimeHelper.now()
     )
 

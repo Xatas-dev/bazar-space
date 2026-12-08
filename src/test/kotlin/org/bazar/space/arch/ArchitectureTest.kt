@@ -49,6 +49,7 @@ class ArchitectureTest {
             "..domain..",
             "org.springframework.stereotype..",
             "org.springframework.transaction.annotation..",
+            "io.github.oshai.kotlinlogging..",
             "org.jetbrains.annotations..",
             "java..",
             "kotlin..",

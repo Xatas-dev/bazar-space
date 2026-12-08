@@ -30,10 +30,15 @@ class OutboxEventPublisher(
         if (outboxes.isNotEmpty()) outboxRepository.insertAll(outboxes)
     }
 
-    private fun SpaceDomainEvent.toOutbox(): OutboxEntity = when (this) {
-        is SpaceDomainEvent.Deleted ->
-            outbox(OutboxEntityType.SPACE, spaceId.toString(), SpaceEventDto.Deleted(spaceId, updatedAt))
-    }
+    private fun SpaceDomainEvent.toOutbox(): OutboxEntity = outbox(
+        OutboxEntityType.SPACE,
+        spaceId.toString(),
+        when (this) {
+            is SpaceDomainEvent.Created -> SpaceEventDto.Created(spaceId, updatedAt, createdByUserId, name, avatarUrl)
+            is SpaceDomainEvent.Updated -> SpaceEventDto.Updated(spaceId, updatedAt, name, avatarUrl)
+            is SpaceDomainEvent.Deleted -> SpaceEventDto.Deleted(spaceId, updatedAt)
+        }
+    )
 
     private fun SpaceMemberDomainEvent.toOutbox(): OutboxEntity = when (this) {
         is SpaceMemberDomainEvent.Added ->
