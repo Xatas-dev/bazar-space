@@ -5,6 +5,7 @@ import org.assertj.core.api.Assertions.tuple
 import org.bazar.space.BaseWebTest
 import org.bazar.space.adapter.outbound.shared.outbox.OutboxEntityType
 import org.bazar.space.adapter.outbound.space.event.SpaceEventDto
+import org.bazar.space.adapter.outbound.userspace.event.SpaceMemberEventDto
 import org.bazar.space.adapter.outbound.space.persistence.SpaceAvatarEntityRepository
 import org.bazar.space.adapter.outbound.space.persistence.SpaceEntity
 import org.bazar.space.adapter.outbound.space.persistence.SpaceEntityRepository
@@ -91,10 +92,13 @@ class SpaceControllerTest : BaseWebTest() {
         val user = users.first()
         assertThat(user.creator).isTrue
 
-        val outbox = outboxTestHelper.findAll().single()
-        assertThat(outbox.entity).isEqualTo(OutboxEntityType.SPACE)
-        assertThat(outbox.entityId).isEqualTo(space.id.toString())
-        assertThat(objectMapper.readTree(outbox.payload).has("avatarUrl")).isTrue()
+        val outboxes = outboxTestHelper.findAll()
+        assertThat(outboxes).extracting({ it.entity }, { it.entityId }).containsExactlyInAnyOrder(
+            tuple(OutboxEntityType.SPACE, space.id.toString()),
+            tuple(OutboxEntityType.SPACE_MEMBER, "${space.id}:$authenticatedUserId")
+        )
+        val spaceOutbox = outboxes.single { it.entity == OutboxEntityType.SPACE }
+        assertThat(objectMapper.readTree(spaceOutbox.payload).has("avatarUrl")).isTrue()
         assertThat(outboxTestHelper.findSpaceEvents()).containsExactly(
             SpaceEventDto.Created(
                 spaceId = space.id!!,
@@ -102,6 +106,14 @@ class SpaceControllerTest : BaseWebTest() {
                 createdByUserId = authenticatedUserId,
                 name = spaceName,
                 avatarUrl = null
+            )
+        )
+        assertThat(outboxTestHelper.findMemberEvents()).containsExactly(
+            SpaceMemberEventDto.Added(
+                spaceId = space.id!!,
+                userId = authenticatedUserId,
+                updatedAt = user.updatedAt,
+                addedByUserId = authenticatedUserId
             )
         )
         assertThat(space.createdAt).isEqualTo(space.updatedAt)

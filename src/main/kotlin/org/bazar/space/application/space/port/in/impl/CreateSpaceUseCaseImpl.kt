@@ -8,6 +8,7 @@ import org.bazar.space.application.space.port.out.SpaceRepositoryPort
 import org.bazar.space.application.userspace.port.out.UserSpaceRepositoryPort
 import org.bazar.space.domain.space.Space
 import org.bazar.space.domain.space.SpaceDomainEvent
+import org.bazar.space.domain.userspace.SpaceMemberDomainEvent
 import org.bazar.space.domain.userspace.UserSpace
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -25,7 +26,7 @@ class CreateSpaceUseCaseImpl(
         val userId = currentUser.id
         val space = spaceRepositoryPort.save(Space.create(command.name))
         val spaceId = requireNotNull(space.id) { "Space id must not be null after save" }
-        userSpaceRepositoryPort.save(UserSpace.createOwner(spaceId, userId))
+        val owner = userSpaceRepositoryPort.save(UserSpace.createOwner(spaceId, userId))
         eventPublisher.publish(
             SpaceDomainEvent.Created(
                 spaceId = spaceId,
@@ -33,6 +34,14 @@ class CreateSpaceUseCaseImpl(
                 createdByUserId = userId,
                 name = space.name,
                 avatarUrl = null
+            )
+        )
+        eventPublisher.publish(
+            SpaceMemberDomainEvent.Added(
+                spaceId = spaceId,
+                userId = owner.userId,
+                updatedAt = owner.updatedAt,
+                addedByUserId = userId
             )
         )
         return space
