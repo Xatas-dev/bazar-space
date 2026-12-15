@@ -1,7 +1,6 @@
 package org.bazar.space.domain.space
 
 import java.time.Instant
-import java.util.UUID
 
 sealed interface SpaceDomainEvent {
     val spaceId: Long
@@ -9,14 +8,7 @@ sealed interface SpaceDomainEvent {
     /** The space's `updatedAt` after the change: last change to its public state (name or avatar). */
     val updatedAt: Instant
 
-    data class Created(
-        override val spaceId: Long,
-        override val updatedAt: Instant,
-        val createdByUserId: UUID,
-        val name: String,
-        val avatarUrl: String?
-    ) : SpaceDomainEvent
-
+    /** Full current public state; consumers upsert. Also published on creation. */
     data class Updated(
         override val spaceId: Long,
         override val updatedAt: Instant,

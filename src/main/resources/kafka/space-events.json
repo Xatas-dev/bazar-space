@@ -7,7 +7,7 @@
   "properties": {
     "type": {
       "type": "string",
-      "enum": ["CREATE", "UPDATE", "DELETE"]
+      "enum": ["UPDATE", "DELETE"]
     },
     "spaceId": {
       "type": "integer",
@@ -20,17 +20,7 @@
   },
   "oneOf": [
     {
-      "description": "Space created. avatarUrl is null: an avatar is uploaded later and announced with UPDATE.",
-      "required": ["createdByUserId", "name", "avatarUrl"],
-      "properties": {
-        "type": { "const": "CREATE" },
-        "createdByUserId": { "type": "string", "format": "uuid" },
-        "name": { "type": "string" },
-        "avatarUrl": { "type": ["string", "null"] }
-      }
-    },
-    {
-      "description": "Space renamed or got a new active avatar. Carries the full current name and avatarUrl.",
+      "description": "Space created, renamed or got a new active avatar. Carries the full current name and avatarUrl; consumers upsert by spaceId and drop events with an older updatedAt. On creation avatarUrl is null and the creator arrives as MEMBER_ADDED on space.membership.events.",
       "required": ["name", "avatarUrl"],
       "properties": {
         "type": { "const": "UPDATE" },

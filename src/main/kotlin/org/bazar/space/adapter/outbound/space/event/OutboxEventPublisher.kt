@@ -34,7 +34,6 @@ class OutboxEventPublisher(
         OutboxEntityType.SPACE,
         spaceId.toString(),
         when (this) {
-            is SpaceDomainEvent.Created -> SpaceEventDto.Created(spaceId, updatedAt, createdByUserId, name, avatarUrl)
             is SpaceDomainEvent.Updated -> SpaceEventDto.Updated(spaceId, updatedAt, name, avatarUrl)
             is SpaceDomainEvent.Deleted -> SpaceEventDto.Deleted(spaceId, updatedAt)
         }

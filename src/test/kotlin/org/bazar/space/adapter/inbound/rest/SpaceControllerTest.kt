@@ -100,10 +100,9 @@ class SpaceControllerTest : BaseWebTest() {
         val spaceOutbox = outboxes.single { it.entity == OutboxEntityType.SPACE }
         assertThat(objectMapper.readTree(spaceOutbox.payload).has("avatarUrl")).isTrue()
         assertThat(outboxTestHelper.findSpaceEvents()).containsExactly(
-            SpaceEventDto.Created(
+            SpaceEventDto.Updated(
                 spaceId = space.id!!,
                 updatedAt = space.updatedAt,
-                createdByUserId = authenticatedUserId,
                 name = spaceName,
                 avatarUrl = null
             )

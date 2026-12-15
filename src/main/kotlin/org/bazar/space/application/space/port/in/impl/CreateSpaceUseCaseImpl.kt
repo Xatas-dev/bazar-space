@@ -28,10 +28,9 @@ class CreateSpaceUseCaseImpl(
         val spaceId = requireNotNull(space.id) { "Space id must not be null after save" }
         val owner = userSpaceRepositoryPort.save(UserSpace.createOwner(spaceId, userId))
         eventPublisher.publish(
-            SpaceDomainEvent.Created(
+            SpaceDomainEvent.Updated(
                 spaceId = spaceId,
                 updatedAt = space.updatedAt,
-                createdByUserId = userId,
                 name = space.name,
                 avatarUrl = null
             )
